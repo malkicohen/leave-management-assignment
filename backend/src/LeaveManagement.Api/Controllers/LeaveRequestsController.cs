@@ -1,5 +1,6 @@
 using LeaveManagement.Api.Data;
 using LeaveManagement.Api.Models;
+using LeaveManagement.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,20 +13,19 @@ namespace LeaveManagement.Api.Controllers;
 public class LeaveRequestsController : ControllerBase
 {
     private readonly LeaveDbContext _db;
+    private readonly ILeaveRequestService _leaveRequestService;
 
-    public LeaveRequestsController(LeaveDbContext db)
+    public LeaveRequestsController(LeaveDbContext db, ILeaveRequestService leaveRequestService)
     {
         _db = db;
+        _leaveRequestService = leaveRequestService;
     }
 
     // GET /api/leave-requests
     [HttpGet]
     public IActionResult GetAll()
     {
-        var all = _db.LeaveRequests
-            .Include(r => r.Employee)
-            .OrderByDescending(r => r.StartDate)
-            .ToList();
+        var all = _leaveRequestService.GetLeaveRequests();
         return Ok(all);
     }
 
@@ -49,18 +49,15 @@ public class LeaveRequestsController : ControllerBase
     [HttpPost]
     public IActionResult Create([FromBody] CreateLeaveRequestDto dto)
     {
-        var employee = _db.Employees.FirstOrDefault(e => e.Id == dto.EmployeeId);
+        int employeeId = dto.EmployeeId;
+        var employee = _db.Employees.FirstOrDefault(e => e.Id == employeeId);
         if (employee == null)
             return NotFound("Employee not found");
 
         var days = (dto.EndDate - dto.StartDate).Days + 1;
 
         // How many vacation days has the employee already used this year?
-        var used = _db.LeaveRequests
-            .Where(r => r.EmployeeId == dto.EmployeeId
-                        && r.Type == LeaveType.Vacation
-                        && r.Status == LeaveStatus.Approved)
-            .Sum(r => r.Days);
+        var used = _leaveRequestService.GetUsedDaysCount(employeeId);
 
         // Make sure the request does not exceed the quota.
         if (dto.Type == LeaveType.Vacation && days > employee.AnnualQuota - used)
@@ -86,16 +83,15 @@ public class LeaveRequestsController : ControllerBase
 
     // POST /api/leave-requests/{id}/approve 
     [HttpPost("{id:int}/approve")]
-    public IActionResult Approve(int id)
+    public IActionResult Approve(int requestId)
     {
-        var request = _db.LeaveRequests
-            .FirstOrDefault(r => r.Id == id);
-
+        var request = _leaveRequestService.GetRequest(requestId);
         if (request == null)
             return NotFound("Leave request not found");
 
+        // הבקשה כבר אושרה או נדחתה
         if (request.Status != LeaveStatus.Pending)
-            return Conflict("Leave request has already been processed");
+            return Conflict("Leave request is already processed");
 
         request.Status = LeaveStatus.Approved;
 
@@ -103,5 +99,5 @@ public class LeaveRequestsController : ControllerBase
 
         return Ok(request);
     }
-
 }
+
