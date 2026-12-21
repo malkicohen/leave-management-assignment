@@ -1,6 +1,112 @@
+
 <h2>Leave Requests</h2>
 
-<!-- TODO (candidate): add the "new request" form here, with validation. -->
+<h3>New Leave Request</h3>
+
+<form #leaveForm="ngForm" (ngSubmit)="submitRequest(leaveForm)" novalidate>
+
+  <div>
+    <label for="employeeId">Employee ID:</label>
+    <input
+      id="employeeId"
+      type="number"
+      name="employeeId"
+      [(ngModel)]="newRequest.employeeId"
+      #employeeId="ngModel"
+      required
+      min="1"
+    />
+
+    <div class="error" *ngIf="employeeId.invalid && employeeId.touched">
+      Please enter a valid employee ID.
+    </div>
+  </div>
+
+  <div>
+    <label for="type">Leave Type:</label>
+    <select
+      id="type"
+      name="type"
+      [(ngModel)]="newRequest.type"
+      #type="ngModel"
+      required
+    >
+      <option [ngValue]="null" disabled>Select leave type</option>
+      <option [ngValue]="0">Vacation</option>
+      <option [ngValue]="1">Sick</option>
+      <option [ngValue]="2">Unpaid</option>
+    </select>
+
+    <div class="error" *ngIf="type.invalid && type.touched">
+      Please select a leave type.
+    </div>
+  </div>
+
+  <div>
+    <label for="startDate">Start Date:</label>
+    <input
+      id="startDate"
+      type="date"
+      name="startDate"
+      [(ngModel)]="newRequest.startDate"
+      #startDate="ngModel"
+      required
+    />
+
+    <div class="error" *ngIf="startDate.invalid && startDate.touched">
+      Start date is required.
+    </div>
+  </div>
+
+  <div>
+    <label for="endDate">End Date:</label>
+    <input
+      id="endDate"
+      type="date"
+      name="endDate"
+      [(ngModel)]="newRequest.endDate"
+      #endDate="ngModel"
+      [min]="newRequest.startDate || null"
+      required
+    />
+
+    <div class="error" *ngIf="endDate.invalid && endDate.touched">
+      End date is required.
+    </div>
+
+    <div
+      class="error"
+      *ngIf="newRequest.startDate && newRequest.endDate &&
+             newRequest.startDate > newRequest.endDate"
+    >
+      End date cannot be earlier than start date.
+    </div>
+  </div>
+
+  <div *ngIf="calculatedDays !== null">
+    Number of days: {{ calculatedDays }}
+  </div>
+
+  <div class="error" *ngIf="formError">
+    {{ formError }}
+  </div>
+
+  <div class="success" *ngIf="formSuccess">
+    {{ formSuccess }}
+  </div>
+
+  <button
+    type="submit"
+    [disabled]="submitting || leaveForm.invalid ||
+                !newRequest.startDate || !newRequest.endDate ||
+                newRequest.startDate > newRequest.endDate"
+  >
+    {{ submitting ? 'Submitting...' : 'Submit Request' }}
+  </button>
+
+</form>
+
+<hr />
 
 <div *ngIf="loading">Loading...</div>
 
@@ -27,7 +133,9 @@
       <td>{{ r.days }}</td>
       <td>{{ statusLabel(r.status) }}</td>
       <td>
-        <button *ngIf="r.status == 0" (click)="approve(r.id)">Approve</button>
+        <button *ngIf="r.status == 0" (click)="approve(r.id)">
+          Approve
+        </button>
       </td>
     </tr>
   </tbody>
