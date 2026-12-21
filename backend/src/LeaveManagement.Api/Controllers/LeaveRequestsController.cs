@@ -83,4 +83,25 @@ public class LeaveRequestsController : ControllerBase
 
         return Ok(request);
     }
+
+    // POST /api/leave-requests/{id}/approve 
+    [HttpPost("{id:int}/approve")]
+    public IActionResult Approve(int id)
+    {
+        var request = _db.LeaveRequests
+            .FirstOrDefault(r => r.Id == id);
+
+        if (request == null)
+            return NotFound("Leave request not found");
+
+        if (request.Status != LeaveStatus.Pending)
+            return Conflict("Leave request has already been processed");
+
+        request.Status = LeaveStatus.Approved;
+
+        _db.SaveChanges();
+
+        return Ok(request);
+    }
+
 }
